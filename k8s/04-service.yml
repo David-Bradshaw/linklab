@@ -1,0 +1,28 @@
+# Kubernetes Service
+# Provides a stable network endpoint for the deployment.
+# Pods come and go (rolling updates, self-healing) but the Service IP is stable.
+#
+# THINK ABOUT:
+#   - In Week 3 you configured NGINX upstream with two hardcoded container names.
+#     If you added a third instance, you had to edit nginx.conf and reload.
+#   - K8s Service automatically discovers pods via label selector (app: linklab).
+#     Add a replica → automatically included in load balancing.
+#     Remove a replica → automatically excluded.
+#   - Type: ClusterIP means this service is reachable inside the cluster only.
+#     We use kubectl port-forward to access it from your laptop.
+#
+# In production: you would add an Ingress in front of this Service to expose it
+# externally. The Ingress replaces the NGINX container from Week 3.
+apiVersion: v1
+kind: Service
+metadata:
+  name: linklab
+  namespace: linklab
+spec:
+  type: ClusterIP
+  selector:
+    app: linklab       # routes to any pod with this label
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080

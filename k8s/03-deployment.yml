@@ -1,0 +1,124 @@
+# Kubernetes Deployment
+# Declares the desired state: run 2 replicas of LinkLab.
+# K8s continuously reconciles actual state with desired state.
+#
+# KEY FIELDS TO UNDERSTAND before applying:
+#
+#   replicas: 2
+#     Two pods running simultaneously. K8s load-balances between them.
+#     Compare with Week 3 where you ran link-service-1 and link-service-2
+#     manually in docker-compose.yml.
+#
+#   imagePullPolicy: IfNotPresent
+#     Use the image if this node's container runtime already has it cached,
+#     otherwise pull it from Forgejo over the network, using the
+#     forgejo-registry secret below. Make sure you have network access to
+#     Forgejo when you first apply this manifest.
+#
+#   resources.requests / resources.limits
+#     requests: minimum guaranteed resources. K8s uses this for scheduling.
+#     limits: maximum allowed. Exceeding memory limit = OOMKilled (pod restart).
+#     HPA uses CPU requests as the baseline for percentage calculations.
+#
+#   readinessProbe
+#     K8s only sends traffic to a pod when this probe succeeds.
+#     During rolling updates, old pods keep serving traffic until new pods
+#     pass readiness. This is how zero-downtime deploys work.
+#     (Part B has you break this one on purpose.)
+#
+#   livenessProbe
+#     If this fails, K8s restarts the pod. This is self-healing.
+#     (Leave this one alone in Part B.)
+
+# WEEK 8 TASK: Replace <your-forgejo-username> with your Forgejo username.
+# The image must be built from THIS week-08 blueprint, because Part C
+# verifies JWT across pods and JWT only exists from Week 7 onward. Push
+# this repo to main and let CI build it (see Part 0 of the lab sheet).
+# Check your image path: cs4297.skynet.ie/<username>/cs4297-week-08:latest
+# The registry host is cs4297.skynet.ie -- the same REGISTRY value your
+# .forgejo/workflows/ci.yml pushes to. The image name is your REPOSITORY
+# name, because CI pushes ${REGISTRY}/${{ forgejo.repository }}.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: linklab
+  namespace: linklab
+  labels:
+    app: linklab
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: linklab
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1        # start 1 new pod before terminating old ones
+      maxUnavailable: 0  # never have fewer than replicas pods available
+  template:
+    metadata:
+      labels:
+        app: linklab
+    spec:
+      imagePullSecrets:
+        - name: forgejo-registry   # created via kubectl command in 01-secret.yml
+
+      containers:
+        - name: linklab
+          image: cs4297.skynet.ie/<your-forgejo-username>/cs4297-week-08:latest
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 8080
+              name: http
+
+          # Load all non-sensitive config from ConfigMap
+          envFrom:
+            - configMapRef:
+                name: linklab-config
+
+          # Load sensitive values from Secret
+          env:
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: linklab-secret
+                  key: db-password
+            - name: LINKLAB_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: linklab-secret
+                  key: jwt-secret
+
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"      # 250 millicores = 0.25 CPU cores
+            limits:
+              memory: "768Mi"
+              cpu: "500m"      # 500 millicores = 0.5 CPU cores
+
+          # Pod is not ready until Spring Boot is fully started
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3
+
+          # Pod is restarted if it stops responding
+          # initialDelaySeconds was raised from 60 to 120: Spring Boot booting
+          # against MySQL, Redis, ElasticSearch, Kafka AND DynamoDB on a laptop
+          # that is also running Docker Desktop's Kubernetes can exceed 60s.
+          # At 60 the pod is killed mid-startup and CrashLoopBackOffs forever,
+          # which looks like a broken application and is not.
+          # (The production-grade answer is a startupProbe, which gates liveness
+          # until the app has started once. Worth reading up on.)
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8080
+            initialDelaySeconds: 120
+            periodSeconds: 15
+            failureThreshold: 3

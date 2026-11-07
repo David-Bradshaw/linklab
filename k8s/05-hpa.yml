@@ -1,0 +1,42 @@
+# Horizontal Pod Autoscaler -- NOT USED in this year's lab (autoscaling is
+# covered in CS4135). Kept for reference only.
+# Automatically scales replicas based on CPU utilisation.
+#
+# THINK ABOUT:
+#   - minReplicas: 2 — never drop below 2 (high availability)
+#   - maxReplicas: 6 — never exceed 6 (cost control)
+#   - averageUtilization: 50 — scale up when average CPU across all pods
+#     exceeds 50% of their CPU request (250m × 50% = 125m per pod)
+#
+# For HPA to work, the Metrics Server must be running in Docker Desktop K8s.
+# Enable it: kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml
+# Then patch for local use: kubectl patch deployment metrics-server -n kube-system \
+#   --type='json' -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+#
+# CONNECTION TO WEEK 6:
+#   HPA scales compute (more pods = more CPUs processing requests).
+#   Kafka scales throughput (events queue durably, consumers process at their pace).
+#   They solve DIFFERENT problems:
+#     - Traffic spike at 14:00 → HPA adds pods → more HTTP capacity
+#     - ES indexing is slow → Kafka buffers events → consumer catches up
+#   You need BOTH. HPA without Kafka: CPU scales but slow ES still causes 
+#   request timeouts. Kafka without HPA: events queue but HTTP layer is saturated.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: linklab
+  namespace: linklab
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: linklab
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50

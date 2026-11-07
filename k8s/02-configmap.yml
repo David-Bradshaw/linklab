@@ -1,0 +1,55 @@
+# Kubernetes ConfigMap
+# Stores non-sensitive configuration as key-value pairs.
+# Mounted into pods as environment variables.
+#
+# THINK ABOUT:
+#   - In Docker Compose you set env vars in docker-compose.yml.
+#     In K8s, ConfigMap separates config from deployment definition.
+#   - Changes to ConfigMap require a pod restart to take effect.
+#     (Unless mounted as a volume — then updates are hot-loaded.)
+#   - host.docker.internal resolves to your laptop from inside Docker Desktop's
+#     K8s node. This is how K8s pods reach the Docker Compose services
+#     (MySQL, Redis, Kafka, ES) running on your machine.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: linklab-config
+  namespace: linklab
+data:
+  # Database
+  SPRING_DATASOURCE_URL: "jdbc:mysql://host.docker.internal:3306/linklab?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true"
+  SPRING_DATASOURCE_USERNAME: "linklab"
+  SPRING_JPA_HIBERNATE_DDL_AUTO: "update"   # update = safe for K8s (create-drop would wipe data on pod restart)
+  SPRING_JPA_DATABASE_PLATFORM: "org.hibernate.dialect.MySQLDialect"
+
+  # Redis
+  SPRING_DATA_REDIS_HOST: "host.docker.internal"
+  SPRING_DATA_REDIS_PORT: "6379"
+
+  # ElasticSearch
+  SPRING_ELASTICSEARCH_URIS: "http://host.docker.internal:9200"
+
+  # Kafka -- 9094 is the listener docker-compose.yml advertises for pods.
+  # (9092 advertises "localhost", which inside a pod means the pod itself.)
+  SPRING_KAFKA_BOOTSTRAP_SERVERS: "host.docker.internal:9094"
+
+  # DynamoDB Local
+  LINKLAB_DYNAMODB_LOCAL: "true"
+  LINKLAB_DYNAMODB_ENDPOINT: "http://host.docker.internal:8000"
+  LINKLAB_DYNAMODB_REGION: "eu-west-1"
+
+  # LinkLab
+  # Must match the port you port-forward to in Part A, or every short URL the
+  # API returns is unclickable (port 80 on your laptop has nothing on it).
+  LINKLAB_BASE_URL: "http://localhost:8090"
+  LINKLAB_CACHE_TTL_HOURS: "24"
+  LINKLAB_FRONTEND_URL: "http://localhost:3001"
+
+  # Actuator
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,info,prometheus,metrics"
+  MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS: "always"
+
+  # GitHub OAuth2 (replace with your values for Week 7 optional task)
+  SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GITHUB_CLIENT_ID: "YOUR_GITHUB_CLIENT_ID"
+  SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GITHUB_CLIENT_SECRET: "YOUR_GITHUB_CLIENT_SECRET"
+  SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_GITHUB_SCOPE: "read:user"

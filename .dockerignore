@@ -1,0 +1,14 @@
+.gradle/
+#build/
+.idea/
+*.iml
+out/
+.git/
+*.log
+logs/
+.env
+README.md
+*.tex
+*.pdf
+scripts/
+jenkins/

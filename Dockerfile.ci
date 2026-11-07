@@ -1,0 +1,8 @@
+# Dockerfile used by the Forgejo Actions pipeline.
+# The JAR is pre-built by the 'build' job and downloaded as an artifact
+# to build/libs/ before this Dockerfile runs.
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY build/libs/*.jar app.jar
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "app.jar"]

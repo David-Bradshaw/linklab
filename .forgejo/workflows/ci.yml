@@ -1,0 +1,128 @@
+# LinkLab CI/CD Pipeline
+# Triggered on: PR merged into main
+#
+# Stages:
+#   1. test    — run ./gradlew test
+#   2. build   — run ./gradlew bootJar
+#   3. docker  — build and push Docker image to Forgejo registry
+#
+# WEEK 5 TASK: Read this file top to bottom before running it.
+# Understand what each job does and why the stages are in this order.
+
+name: LinkLab CI
+
+on:
+  push:
+    branches:
+      - main   # Runs when a PR is merged into main
+
+env:
+  REGISTRY: cs4297.skynet.ie
+  # forgejo.repository and forgejo.actor are Forgejo-specific context variables.
+  # https://forgejo.org/docs/v15.0/user/actions/reference/#env-1
+  # On GitHub Actions these would be github.repository and github.actor.
+  IMAGE_NAME: ${{ forgejo.repository }}
+
+jobs:
+
+  # ── Stage 1: Test ────────────────────────────────────────────────────────────
+  test:
+    name: Run tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: https://github.com/actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: https://github.com/actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          # cache: gradle   # Caches Gradle dependencies automatically
+
+      - name: Run tests
+        run: ./gradlew test --no-daemon
+        # Tests use H2 in-memory DB and mock Redis/DynamoDB/ES — no Docker needed
+
+      - name: Upload test results
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        if: always()   # Upload even if tests fail — useful for debugging
+        with:
+          name: test-results
+          path: build/reports/tests/
+
+  # ── Stage 2: Build JAR ───────────────────────────────────────────────────────
+  build:
+    name: Build JAR
+    runs-on: ubuntu-latest
+    needs: test   # Only runs if test stage passes
+    steps:
+      - name: Checkout code
+        uses: https://github.com/actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: https://github.com/actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          # cache: gradle   # Caches Gradle dependencies automatically
+
+      - name: Build JAR
+        run: ./gradlew bootJar --no-daemon -x test
+
+      - name: Upload JAR artifact
+        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        with:
+          name: linklab-jar
+          path: build/libs/*.jar
+          retention-days: 1
+
+  # ── Stage 3: Docker build + push ─────────────────────────────────────────────
+  docker:
+    name: Build and push Docker image
+    runs-on: ubuntu-latest
+    needs: build   # Only runs if build stage passes
+    steps:
+      - name: Checkout code
+        uses: https://github.com/actions/checkout@v4
+
+      - name: Download JAR artifact
+        uses: https://code.forgejo.org/forgejo/download-artifact@v4
+        with:
+          name: linklab-jar
+          path: build/libs/
+
+      - name: Log in to Forgejo container registry
+        uses: https://github.com/docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ forgejo.actor }}
+          password: ${{ secrets.ACCESS_TOKEN }}
+          # WEEK 5 TASK: Create a Forgejo personal access token with 'write:packages' scope
+          # Add it as a repository secret named ACCESS_TOKEN:
+          # Forgejo → Your repo → Settings → Secrets → Actions
+
+      - name: Extract metadata for Docker
+        id: meta
+        uses: https://github.com/docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest
+
+      - name: Build and push Docker image
+        uses: https://github.com/docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile.ci   # Uses pre-built JAR from build job
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  # ── Stage 4: Notify ──────────────────────────────────────────────────────────
+  # WEEK 5 EXPLORATION: Add a notification step here.
+  # Options:
+  #   - Post a comment on the PR with test results
+  #   - Send a webhook to a Slack channel
+  #   - Update a deployment status badge in the README

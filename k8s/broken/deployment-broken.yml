@@ -1,0 +1,81 @@
+# NOT USED IN THIS YEAR'S LAB. Part B now has you break the readiness
+# probe in k8s/03-deployment.yml yourself. Kept as extra practice only.
+#
+# Broken deployment for debugging exercise.
+#
+# This manifest has EXACTLY THREE faults.
+# Your job: find all three using kubectl describe.
+#
+# CHECKLIST: There are exactly three faults. When all three are fixed,
+# your pod will show Running status with 1/1 READY.
+#
+# Tools:
+#   kubectl apply -f k8s/broken/deployment-broken.yml
+#   kubectl get pods -n linklab -w
+#   kubectl describe pod <pod-name> -n linklab   ← finds all three faults
+#     - faults 1 and 2 show up as container creation errors once the pod exists
+#     - fault 3 only shows up once the pod is Running: check the Events
+#       section for "Readiness probe failed". kubectl logs won't show it —
+#       the app starts up cleanly and never logs anything about failed
+#       HTTP probes, since Kubernetes calls the probe endpoint directly
+#       and only records the result in the pod's events.
+#
+# After fixing all three:
+#   kubectl apply -f k8s/broken/deployment-broken.yml
+#   kubectl get pods -n linklab -w   ← watch it reach 1/1 Running
+#
+# Clean up when done:
+#   kubectl delete deployment linklab-broken -n linklab
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: linklab-broken
+  namespace: linklab
+  labels:
+    app: linklab-broken
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: linklab-broken
+  template:
+    metadata:
+      labels:
+        app: linklab-broken
+    spec:
+      imagePullSecrets:
+        - name: forgejo-registry
+      containers:
+        - name: linklab
+          image: cs4297.skynet.ie/<your-forgejo-username>/cs4297-week-08:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: linklab-config-typo
+          env:
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: linklab-secret
+                  key: db-password-wrong 
+            - name: LINKLAB_JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: linklab-secret
+                  key: jwt-secret
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+            limits:
+              memory: "768Mi"
+              cpu: "500m"
+          readinessProbe:
+            httpGet:
+              path: /actuator/healthz  
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3

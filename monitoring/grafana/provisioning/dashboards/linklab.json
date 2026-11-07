@@ -1,0 +1,52 @@
+{
+  "title": "LinkLab — Week 4 Observability",
+  "uid": "linklab-week04",
+  "schemaVersion": 38,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Redirect requests per second",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "targets": [{
+        "expr": "rate(http_server_requests_seconds_count{uri=\"/{code}\"}[1m])",
+        "legendFormat": "req/s"
+      }],
+      "datasource": "Prometheus"
+    },
+    {
+      "id": 2,
+      "title": "Redirect p99 latency (ms)",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "targets": [{
+        "expr": "histogram_quantile(0.99, rate(http_server_requests_seconds_bucket{uri=\"/{code}\"}[1m])) * 1000",
+        "legendFormat": "p99 ms"
+      }],
+      "datasource": "Prometheus"
+    },
+    {
+      "id": 3,
+      "title": "JVM heap used (MB)",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [{
+        "expr": "jvm_memory_used_bytes{area=\"heap\"} / 1024 / 1024",
+        "legendFormat": "heap MB"
+      }],
+      "datasource": "Prometheus"
+    },
+    {
+      "id": 4,
+      "title": "Active DB connections",
+      "type": "stat",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [{
+        "expr": "hikaricp_connections_active",
+        "legendFormat": "active connections"
+      }],
+      "datasource": "Prometheus"
+    }
+  ]
+}

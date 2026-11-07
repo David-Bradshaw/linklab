@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  # Scrape the Spring Boot app running locally (outside Docker)
+  # host.docker.internal resolves to your laptop from inside the container
+  - job_name: 'linklab-local'
+    metrics_path: '/actuator/prometheus'
+    static_configs:
+      - targets: ['host.docker.internal:8080']
+        labels:
+          instance: 'local-dev'
+
+  # Uncomment to scrape containerised instances instead of local dev
+  # - job_name: 'linklab-docker'
+  #   metrics_path: '/actuator/prometheus'
+  #   static_configs:
+  #     - targets: ['link-service-1:8080', 'link-service-2:8080']

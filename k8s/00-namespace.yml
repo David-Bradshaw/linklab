@@ -1,0 +1,13 @@
+# Kubernetes Namespace
+# Namespaces provide logical isolation between workloads.
+# All LinkLab resources live in the 'linklab' namespace.
+#
+# THINK ABOUT:
+#   - In Docker Compose, containers share one network by default.
+#     In K8s, namespaces provide a separate scope for names and resource limits.
+#   - In production you might have: linklab-dev, linklab-staging, linklab-prod
+#     all in the same cluster but fully isolated.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: linklab

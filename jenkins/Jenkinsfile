@@ -1,0 +1,84 @@
+// LinkLab Jenkins Pipeline
+// Equivalent to .forgejo/workflows/ci.yml but using Jenkins declarative syntax.
+//
+// WEEK 5 — Jenkins vs Forgejo Actions comparison.
+// This file is NOT executed during the lab — it is provided for comparison only.
+// Read it alongside ci.yml and answer the check-in questions.
+//
+// THINK ABOUT:
+//   - Both pipelines do the same thing (test → build → docker push).
+//     Which syntax do you find more readable? Why?
+//   - Forgejo Actions uses YAML. Jenkins uses Groovy DSL.
+//     What are the tradeoffs of each approach?
+//   - Forgejo Actions runners are ephemeral (fresh container per job).
+//     Jenkins agents can be persistent or ephemeral. What difference does this make?
+//   - Forgejo Actions is tightly integrated with the Git server.
+//     Jenkins is a separate service. When would you choose Jenkins over Forgejo Actions?
+
+pipeline {
+    agent {
+        docker {
+            image 'gradle:8.12-jdk21'
+            args '-v $HOME/.gradle:/root/.gradle'  // Cache Gradle dependencies
+        }
+    }
+
+    environment {
+        REGISTRY = 'forgejo.skynet.ie'
+        IMAGE_NAME = "${env.GIT_URL.tokenize('/')[-2]}/${env.GIT_URL.tokenize('/')[-1].replace('.git', '')}"
+    }
+
+    triggers {
+        // Equivalent to Forgejo Actions: on push to main
+        // Jenkins uses webhooks configured in Forgejo → Settings → Webhooks
+        githubPush()
+    }
+
+    stages {
+
+        stage('Test') {
+            steps {
+                sh './gradlew test --no-daemon'
+            }
+            post {
+                always {
+                    junit 'build/test-results/**/*.xml'
+                }
+            }
+        }
+
+        stage('Build') {
+            steps {
+                sh './gradlew bootJar --no-daemon -x test'
+            }
+        }
+
+        stage('Docker build + push') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'forgejo-registry',
+                    usernameVariable: 'REGISTRY_USER',
+                    passwordVariable: 'REGISTRY_PASS'
+                )]) {
+                    sh '''
+                        docker login ${REGISTRY} -u ${REGISTRY_USER} -p ${REGISTRY_PASS}
+                        docker build -t ${REGISTRY}/${IMAGE_NAME}:${GIT_COMMIT} .
+                        docker push ${REGISTRY}/${IMAGE_NAME}:${GIT_COMMIT}
+                        docker tag ${REGISTRY}/${IMAGE_NAME}:${GIT_COMMIT} ${REGISTRY}/${IMAGE_NAME}:latest
+                        docker push ${REGISTRY}/${IMAGE_NAME}:latest
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        failure {
+            // Jenkins has built-in email/Slack notification plugins
+            echo 'Pipeline failed — notify the team here'
+        }
+        success {
+            echo 'Pipeline succeeded — image pushed to registry'
+        }
+    }
+}
