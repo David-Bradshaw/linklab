@@ -90,7 +90,12 @@ def main(argv=None):
         require(status, 200, "Read daily stats")
         if not isinstance(rows, list) or len(rows) != 3:
             raise RuntimeError("Expected three daily rows from the stats endpoint")
-        if sum(row["clicks"] for row in rows) >= args.clicks:
+        total = sum(row["clicks"] for row in rows)
+        if total > args.clicks:
+            raise RuntimeError(
+                f"Expected {args.clicks} clicks, got {total}; possible duplicate counting"
+            )
+        if total == args.clicks:
             print(json.dumps(rows, indent=2))
             return 0
         if time.monotonic() >= deadline:
