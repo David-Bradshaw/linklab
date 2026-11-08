@@ -18,9 +18,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-// One row per (link code, UTC day). Key = (code, day), so
-// "this link over the last N days" is one cheap range read.
-// Column is click_day, not day, because DAY is a reserved word in H2.
+// one row per link per day
+// called click_day because "day" breaks on H2
 @Entity
 @Table(
     name = "daily_click_counts",
@@ -35,14 +34,12 @@ class DailyClickCountRow(
 
 interface DailyClickCountRowRepository : JpaRepository<DailyClickCountRow, Long> {
 
-    // Plain JPQL increment: portable, so it runs on MySQL and on the
-    // pipeline's H2 (a MySQL-only "ON DUPLICATE KEY UPDATE" would not).
+    // normal JPQL so it works on H2 in the pipeline too
     @Transactional
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update DailyClickCountRow r set r.clicks = r.clicks + 1 where r.code = :code and r.day = :day")
     fun increment(@Param("code") code: String, @Param("day") day: LocalDate): Int
 
-    // Reads only the window, never the whole history.
     fun findByCodeAndDayGreaterThanEqual(code: String, from: LocalDate): List<DailyClickCountRow>
 }
 
@@ -51,23 +48,21 @@ class JpaDailyClickCounts(
     private val rows: DailyClickCountRowRepository,
 ) : DailyClickCounts {
 
-    // No deduplication: clickId is ignored and DUPLICATE is never returned,
-    // which the interface allows. The same click twice counts twice.
+    // not deduplicating, so clickId isn't used
     override fun record(clickId: String, code: String, at: Instant): RecordResult {
-        val day = at.atZone(ZoneOffset.UTC).toLocalDate() // the click's day, UTC
+        val day = at.atZone(ZoneOffset.UTC).toLocalDate()
         return try {
             if (rows.increment(code, day) == 0) {
-                // First click of the day for this link: create the row.
+                // first click that day, make the row
                 try {
                     rows.saveAndFlush(DailyClickCountRow(code = code, day = day, clicks = 1))
                 } catch (e: DataIntegrityViolationException) {
-                    // Another click created it at the same moment: just increment.
+                    // row got made at the same time, just add 1
                     rows.increment(code, day)
                 }
             }
             RecordResult.RECORDED
         } catch (e: Exception) {
-            // Real failure: report it, don't swallow it. The caller decides.
             RecordResult.FAILED
         }
     }
