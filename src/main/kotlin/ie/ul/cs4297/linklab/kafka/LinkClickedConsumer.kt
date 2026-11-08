@@ -5,8 +5,8 @@ import org.slf4j.LoggerFactory
 import org.springframework.kafka.annotation.KafkaListener
 import org.springframework.stereotype.Service
 import java.time.Instant
-import ie.ul.cs4297.linklab.service.DailyClickCounts
-import ie.ul.cs4297.linklab.service.RecordResult
+import ie.ul.cs4297.linklab.counts.DailyClickCounts
+import ie.ul.cs4297.linklab.counts.RecordResult
 
 /**
  * Consumes link-clicked events and writes to the click log and
