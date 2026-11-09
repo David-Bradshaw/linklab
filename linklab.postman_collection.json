@@ -272,7 +272,7 @@
       "name": "Week 4 \u2014 Part B: DynamoDB click tracking",
       "item": [
         {
-          "name": "Get link stats (DynamoDB click count)",
+          "name": "Get daily link stats (ADMIN, default 7 UTC days)",
           "request": {
             "method": "GET",
             "url": {
@@ -294,8 +294,8 @@
               "script": {
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Response has totalClicks', () => pm.expect(pm.response.json().totalClicks).to.be.a('number'));",
-                  "pm.test('Response has code', () => pm.expect(pm.response.json().code).to.be.a('string'));"
+                  "pm.test('Response has seven days', () => pm.expect(pm.response.json()).to.have.lengthOf(7));",
+                  "pm.test('Rows contain daily counts', () => pm.response.json().forEach(row => { pm.expect(row.day).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); pm.expect(row.clicks).to.be.a('number'); }));"
                 ]
               }
             }
