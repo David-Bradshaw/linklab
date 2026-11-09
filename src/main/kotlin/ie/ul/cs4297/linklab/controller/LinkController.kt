@@ -4,8 +4,8 @@ import ie.ul.cs4297.linklab.kafka.LinkClickedEvent
 import ie.ul.cs4297.linklab.kafka.LinkClickedProducer
 import ie.ul.cs4297.linklab.model.ShortenRequest
 import ie.ul.cs4297.linklab.model.ShortenResponse
-import ie.ul.cs4297.linklab.model.StatsResponse
-import ie.ul.cs4297.linklab.service.ClickEventService
+import ie.ul.cs4297.linklab.model.ErrorResponse
+import ie.ul.cs4297.linklab.counts.DailyClickCounts
 import ie.ul.cs4297.linklab.service.LinkService
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.security.access.prepost.PreAuthorize
@@ -14,13 +14,11 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 import java.net.URI
 
-/**
- * Weeks 6/7 — provided complete, do not modify.
- */
+/** Link creation, redirects and ADMIN-only daily analytics. */
 @RestController
 class LinkController(
     private val linkService: LinkService,
-    private val clickEventService: ClickEventService,
+    private val dailyClickCounts: DailyClickCounts,
     private val linkClickedProducer: LinkClickedProducer
 ) {
 
@@ -62,13 +60,18 @@ class LinkController(
      */
     @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/api/links/{code}/stats")
-    fun stats(@PathVariable code: String): ResponseEntity<Any> {
-        val link = linkService.findByCode(code) ?: return ResponseEntity.notFound().build()
-        return ResponseEntity.ok(StatsResponse(
-            code = code,
-            originalUrl = link.originalUrl,
-            totalClicks = clickEventService.getClickCount(code)
-        ))
+    fun stats(
+        @PathVariable code: String,
+        @RequestParam(required = false) days: String?
+    ): ResponseEntity<Any> {
+        val window = if (days == null) 7 else days.toIntOrNull()
+        if (window == null || window !in 1..90) {
+            return ResponseEntity.badRequest().body(
+                ErrorResponse("VALIDATION_ERROR", "days must be an integer between 1 and 90", 400)
+            )
+        }
+        if (linkService.findByCode(code) == null) return ResponseEntity.notFound().build()
+        return ResponseEntity.ok(dailyClickCounts.countsFor(code, window))
     }
 
     /**

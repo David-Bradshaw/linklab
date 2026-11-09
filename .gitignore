@@ -1,11 +1,14 @@
 # Gradle
 .gradle/
+.gradle-user-home/
+__pycache__/
 build/
 
 # Frontend (Node / Vite)
 frontend/node_modules/
 frontend/dist/
 frontend/.vite/
+frontend/.npm-cache/
 
 # IntelliJ
 .idea/

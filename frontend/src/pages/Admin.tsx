@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { get, post } from '../api/client'
 
-interface StatsResponse { code: string; originalUrl: string; totalClicks: number }
+interface DayCount { day: string; clicks: number }
 interface LagResponse { groupId: string; lag: number }
 
 export default function Admin() {
@@ -11,7 +11,8 @@ export default function Admin() {
   const [reindexError, setReindexError] = useState('')
 
   const [statsCode, setStatsCode] = useState('')
-  const [stats, setStats] = useState<StatsResponse | null>(null)
+  const [statsDays, setStatsDays] = useState(7)
+  const [stats, setStats] = useState<DayCount[] | null>(null)
   const [statsError, setStatsError] = useState('')
 
   const [lag, setLag] = useState<LagResponse[]>([])
@@ -44,7 +45,7 @@ export default function Admin() {
     e.preventDefault()
     setStatsError(''); setStats(null)
     try {
-      const data = await get<StatsResponse>(`/links/${statsCode}/stats`)
+      const data = await get<DayCount[]>(`/links/${encodeURIComponent(statsCode.trim())}/stats?days=${statsDays}`)
       setStats(data)
     } catch (err: any) {
       setStatsError(err.message || 'Not found')
@@ -83,12 +84,15 @@ export default function Admin() {
 
           {/* Link stats */}
           <div className="card">
-            <h2>Link stats</h2>
+            <h2>Daily link stats (UTC)</h2>
             {statsError && <div className="error">{statsError}</div>}
             <form onSubmit={handleStats} style={{display: 'flex', gap: 8}}>
               <input value={statsCode} onChange={e => setStatsCode(e.target.value)}
                 placeholder="Short code (e.g. abc123)"
                 style={{marginBottom: 0, flex: 1}} required />
+              <input type="number" aria-label="Number of days" min={1} max={90}
+                value={statsDays} onChange={e => setStatsDays(Number(e.target.value))}
+                style={{marginBottom: 0, width: 80}} required />
               <button type="submit" style={{width: 'auto', marginBottom: 0, padding: '10px 16px'}}>
                 Lookup
               </button>
@@ -96,12 +100,15 @@ export default function Admin() {
             {stats && (
               <div style={{marginTop: 12}}>
                 <div className="stat-card">
-                  <div className="number">{stats.totalClicks}</div>
-                  <div className="label">total clicks</div>
+                  <div className="number">{stats.reduce((total, row) => total + row.clicks, 0)}</div>
+                  <div className="label">clicks in selected window</div>
                 </div>
-                <div style={{fontSize: '0.8rem', color: 'var(--muted)', marginTop: 8, wordBreak: 'break-all'}}>
-                  {stats.originalUrl}
-                </div>
+                <table>
+                  <thead><tr><th>Day (UTC)</th><th>Clicks</th></tr></thead>
+                  <tbody>{stats.map(row => (
+                    <tr key={row.day}><td>{row.day}</td><td>{row.clicks}</td></tr>
+                  ))}</tbody>
+                </table>
               </div>
             )}
           </div>

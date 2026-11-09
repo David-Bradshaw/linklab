@@ -1,5 +1,8 @@
 # LinkLab — Week 8 Blueprint
 
+Capstone Reader: [endpoint behaviour, verification and demo setup](docs/reader-handoff.md).
+The daily-count interface is ready for Store and Writer integration; the live count bean remains an explicit placeholder.
+
 > CS4297 Applied System Design · Week 8 — Saying What You Want, Not How To Get It
 
 Complete Week 7 solution included. Clone this and start here.

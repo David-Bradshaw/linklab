@@ -1,6 +1,10 @@
 package ie.ul.cs4297.linklab
 
 import ie.ul.cs4297.linklab.kafka.LinkClickedProducer
+import ie.ul.cs4297.linklab.counts.DailyClickCounts
+import ie.ul.cs4297.linklab.counts.DayCount
+import org.mockito.Mockito.`when`
+import java.time.LocalDate
 import ie.ul.cs4297.linklab.kafka.LinkCreatedProducer
 import ie.ul.cs4297.linklab.repository.ClickEventRepository
 import ie.ul.cs4297.linklab.search.LinkSearchService
@@ -33,6 +37,9 @@ import org.springframework.test.web.servlet.post
 @ActiveProfiles("test")
 @WithMockUser(username = "testuser", roles = ["USER"])
 class LinkControllerTest {
+
+    @MockBean
+    lateinit var dailyClickCounts: DailyClickCounts
 
     // Mock DynamoDB repository so tests run without DynamoDB Local
     @MockBean
@@ -138,11 +145,11 @@ class LinkControllerTest {
         val code = Regex(""""code"\s*:\s*"([^"]+)"""").find(body)?.groupValues?.get(1)
             ?: error("Could not extract code from response: $body")
 
+        `when`(dailyClickCounts.countsFor(code, 7)).thenReturn(listOf(DayCount(LocalDate.of(2026, 11, 7), 4L)))
         mockMvc.get("/api/links/$code/stats").andExpect {
             status { isOk() }
-            jsonPath("$.code") { value(code) }
-            jsonPath("$.originalUrl") { value("https://www.ul.ie") }
-            jsonPath("$.totalClicks") { exists() }
+            jsonPath("$[0].day") { value("2026-11-07") }
+            jsonPath("$[0].clicks") { value(4) }
         }
     }
 
