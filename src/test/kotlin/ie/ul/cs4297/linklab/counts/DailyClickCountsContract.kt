@@ -16,7 +16,8 @@ abstract class DailyClickCountsContract {
         val s = subject()
         val tag = UUID.randomUUID().toString()
 
-        s.record("c$tag", "t$tag", Instant.now())
+        val result = s.record("c$tag", "t$tag", Instant.now())
+        assertEquals(RecordResult.RECORDED, result)
 
         val week = s.countsFor("t$tag", 7)
 
@@ -39,7 +40,7 @@ abstract class DailyClickCountsContract {
         val result = s.countsFor(code, 7)
 
         assertEquals(7, result.size)
-        assertEquals(true, result.all { it.clicks == 0L })
+        assertEquals(List(7) { 0L }, result.map { it.clicks })
     }
 
     @Test
