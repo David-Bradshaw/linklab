@@ -48,3 +48,8 @@ Name: Shaun Purcell
 Role: Proof
 
 I used AI to assist with creating my in-memory daily click counter and reusable JUnit contract tests, I reviewed the generated code and verified it by running the tests successfully using Gradle. One issue I encountered was that the AI initially assumed the shared DailyClickCounts interface was already available on my branch, which caused compilation errors. I resolved this by obtaining the interface from the Reader branch and rerunning the tests successfully.
+
+Nave: Ivan Novik
+Role: Writer
+
+I used AI to help me write the changes for LinkCLickedConsumer, and implement a temporary DailyClickCounts interface. I reviewed the code in IntelliJ and compared it against the assignment specification to understand its functionality and ensure it followed the requirements. One issue with the AI-generated implementation was that it placed DailyClickCounts in a different package from my teammate's Store implementation, which caused compatibility issues. I identified this when reviewing my teammate's code and corrected the imports to reference the shared interface.
