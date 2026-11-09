@@ -37,3 +37,14 @@ If the counts stopped updating, we would check for failed database updates and m
 3. My tests check empty days return zero, dates are ordered oldest to newest, and counts for different links remain seperate.
 4. I also test clicks either side of UTC midnight to ensure they're recorded under the correct UTC dates.
 5. The Store teammate can run these same contract tests against the real database implementation to verify its behaviour.
+
+## AI DECLARATION
+Name: David Bradshaw
+Role: Reader
+
+I used an AI coding assistant to help write my Reader part, including generating the code for the daily stats endpoint, checking inputs, tests, changes to the admin page, the demo script and the documentation. I also used it to help me understand the brief and word my review comments. The assistant ran the Kotlin tests, the demo script tests and the backend and frontend builds, and they all passed. One mistake in the demo script was that it would pass if the count was higher than the number of clicks sent, which could hide clicks being counted twice. A teammate pointed this out in the review and I changed it to check for the exact count and show an error if there were too many clicks. At that point the Reader part had been tested with a mocked store, but it still needed to be checked with the real Store and Writer parts.
+
+Name: Shaun Purcell
+Role: Proof
+
+I used AI to assist with creating my in-memory daily click counter and reusable JUnit contract tests, I reviewed the generated code and verified it by running the tests successfully using Gradle. One issue I encountered was that the AI initially assumed the shared DailyClickCounts interface was already available on my branch, which caused compilation errors. I resolved this by obtaining the interface from the Reader branch and rerunning the tests successfully.
