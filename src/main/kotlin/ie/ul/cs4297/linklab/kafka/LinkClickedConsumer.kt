@@ -4,15 +4,16 @@ import ie.ul.cs4297.linklab.service.ClickEventService
 import org.slf4j.LoggerFactory
 import org.springframework.kafka.annotation.KafkaListener
 import org.springframework.stereotype.Service
+import java.time.Instant
+import ie.ul.cs4297.linklab.counts.DailyClickCounts
+import ie.ul.cs4297.linklab.counts.RecordResult
 
 /**
- * Consumes LinkClickedEvent from the 'link-clicked' topic.
- * Week 6 — provided complete, do not modify.
- *
- * Handles the DynamoDB write previously blocking GET /{code}.
+ * Consumes link-clicked events and writes to the click log and
+ * updates the daily click counts.
  */
 @Service
-class LinkClickedConsumer(private val clickEventService: ClickEventService) {
+class LinkClickedConsumer(private val clickEventService: ClickEventService, private val dailyClickCounts: DailyClickCounts) {
 
     private val log = LoggerFactory.getLogger(LinkClickedConsumer::class.java)
 
@@ -23,6 +24,7 @@ class LinkClickedConsumer(private val clickEventService: ClickEventService) {
     )
     fun consume(event: LinkClickedEvent) {
         log.info("Received link-clicked: code={}", event.code)
+
         try {
             clickEventService.recordClick(
                 code = event.code,
@@ -30,7 +32,22 @@ class LinkClickedConsumer(private val clickEventService: ClickEventService) {
                 userAgent = event.userAgent
             )
         } catch (e: Exception) {
-            log.error("Failed to process link-clicked: code={}, error={}", event.code, e.message)
+            log.error("Click log write threw for code={}", event.code, e)
+        }
+        try {
+            val clickedAt = Instant.parse(event.clickedAt)
+            val clickId = "${event.code}:${event.clickedAt}"
+            when (dailyClickCounts.record(clickId, event.code, clickedAt)) {
+                RecordResult.RECORDED ->
+                    log.debug("Daily count updated for code={}", event.code)
+                RecordResult.DUPLICATE ->
+                    log.info("Duplicate click not counted for code={} at={}", event.code, event.clickedAt)
+                RecordResult.FAILED ->
+                    log.error("Daily count FAILED for code={} at={}; no automatic retry", event.code, event.clickedAt)
+            }
+        } catch (e: Exception) {
+            // Deliberate policy: report and accept a lost daily count rather than retrying the whole Kafka message and possibly counting twice.
+            log.error("Daily count write threw for code={} at={}", event.code, event.clickedAt, e)
         }
     }
 }
